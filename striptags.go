@@ -1,8 +1,16 @@
 package strutil
 
+import "strings"
+
 // StripTags removes HTML and PHP tags and comments, with the rules of strip_tags of PHP.
 // A "<" before a space stays. The result is not safe HTML: escape it before you show it.
-func StripTags(text string) string { return string(stripTags([]byte(text))) }
+func StripTags(text string) string {
+	// Without these two, every byte stays.
+	if !strings.ContainsAny(text, "<\x00") {
+		return text
+	}
+	return string(stripTags([]byte(text)))
+}
 
 func cIsspace(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == 0x0B || b == 0x0C || b == '\r'
