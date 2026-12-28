@@ -100,6 +100,43 @@ func TestSmallFunctions(t *testing.T) {
 	check(t, "URLDecode", URLDecode("100%+caf%C3%A9%4"), "100% café%4")
 }
 
+func TestLayout(t *testing.T) {
+	if got := Length("e\u0301👨‍👩‍👧🇧🇩 a"); got != 5 {
+		t.Error("Length", got)
+	}
+	check(t, "PadLeft", PadLeft("7", 3, "0"), "007")
+	check(t, "PadLeft", PadLeft("e\u0301", 6, "ab"), "ababae\u0301")
+	check(t, "PadRight", PadRight("日本", 5, "."), "日本...")
+	check(t, "Center", Center("ab", 7, "-="), "-=ab-=-")
+	check(t, "Pad", PadLeft("long", 2, "0")+PadRight("long", -1, "0")+Center("a", 9, ""), "longlonga")
+	check(t, "Wrap", Wrap("The quick  brown fox\r\n\n\tjumps", 9), "The quick\nbrown fox\n\njumps")
+	check(t, "Wrap", Wrap("see https://example.com/a now", 5), "see\nhttps://example.com/a\nnow")
+	check(t, "Wrap", Wrap("10\u00A0km away", 4), "10\u00A0km\naway")
+	check(t, "Dedent", Dedent("\n\t\tSELECT *\n  \n\t\t\tFROM a\n\t"), "\nSELECT *\n\n\tFROM a\n")
+	check(t, "Dedent", Dedent("\t a\n\tb\n  c"), "\t a\n\tb\n  c")
+	check(t, "Title", Title(" élan  don't o-k McCoy\n\xff ǆ"), " Élan  Don't O-k McCoy\n\xff ǅ")
+}
+
+func TestWords(t *testing.T) {
+	for text, want := range map[string]string{"a [b] c": "b", "[]": "", "[a[b]]": "a[b", "]a[b": "", "a": ""} {
+		got, ok := Between(text, "[", "]")
+		check(t, "Between "+text, got, want)
+		if hasBoth := text != "a" && text != "]a[b"; ok != hasBoth {
+			t.Error("Between", text, ok)
+		}
+	}
+	check(t, "Initials", Initials(" ada  (king) lovelace & 3m E\u0301va -"), "AKL3E\u0301")
+	check(t, "RemoveAccents", RemoveAccents("Łódź STRAẞE Æther İ ǅ e\u0301 Привет й কি \xff!"), "Lodz STRASSE AEther I Dz e Привет й কি \xff!")
+	for _, c := range []struct {
+		a, b string
+		want int
+	}{{"kitten", "sitting", 3}, {"", "abc", 3}, {"abc", "", 3}, {"é", "e", 1}, {"same", "same", 0}} {
+		if got := Distance(c.a, c.b); got != c.want {
+			t.Errorf("Distance(%q, %q) = %d", c.a, c.b, got)
+		}
+	}
+}
+
 func Fuzz(f *testing.F) {
 	f.Add("Hello wörld 👨‍👩‍👧 userID", 5)
 	f.Add("e\u0301\r\n🇧🇩🇫🇷\xff", 2)
@@ -109,13 +146,15 @@ func Fuzz(f *testing.F) {
 				t.Errorf("cut of %q at %d is %q", text, limit, cut)
 			}
 		}
-		for name, change := range map[string]func(string) string{"Slug": Slug, "Snake": Snake, "Kebab": Kebab, "Squish": Squish} {
+		for name, change := range map[string]func(string) string{"Slug": Slug, "Snake": Snake, "Kebab": Kebab, "Squish": Squish,
+			"Wrap": func(s string) string { return Wrap(s, limit) }, "Dedent": Dedent, "Title": Title, "RemoveAccents": RemoveAccents} {
 			once := change(text)
-			if again := change(once); name != "Squish" && !utf8.ValidString(once) || again != once {
+			if again := change(once); utf8.ValidString(text) && !utf8.ValidString(once) || again != once {
 				t.Errorf("%s(%q) = %q, and again %q", name, text, once, again)
 			}
 		}
 		Camel(text)
+		Initials(text)
 		Mask(text, limit)
 	})
 }

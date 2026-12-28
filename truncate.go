@@ -34,10 +34,7 @@ func truncate(text string, limit int, ending string) (kept, end string, isCut bo
 	if _, fits := prefix(text, limit); fits {
 		return text, "", false
 	}
-	room := limit
-	for rest := ending; rest != ""; rest = rest[charSize(rest):] {
-		room--
-	}
+	room := limit - Length(ending)
 	if room < 0 {
 		room, ending = limit, ""
 	}
